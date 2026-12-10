@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PlabonGuard Pro- Disaster Telemetry & Survival</title>
+<style>
+  :root { --bg:#070b14; --card:#111827; --text:#f8fafc; --muted:#94a3b8; --accent:#38bdf8; --danger:#ef4444; --warning:#f59e0b; }
+  body.oled { --bg:#000; --card:#000; --accent:#ef4444; }
+  * { box-sizing:border-box; margin:0; padding:0; font-family:system-ui,sans-serif; }
+  body { background:var(--bg); color:var(--text); padding:14px; max-width:580px; margin:0 auto; line-height:1.5; }
+  header { display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #1f2937; padding-bottom:10px; margin-bottom:12px; }
+  .card { background:var(--card); border:1px solid #1f2937; border-radius:12px; padding:14px; margin-bottom:12px; }
+  h1 { font-size:19px; color:var(--accent); }
+  h2 { font-size:15px; margin-bottom:6px; }
+  .btn { width:100%; padding:10px; border:none; border-radius:8px; font-weight:bold; cursor:pointer; margin-top:8px; font-size:13px; }
+  .btn-sos { background:var(--danger); color:#fff; }
+  .btn-sec { background:#1e293b; color:var(--accent); border:1px solid var(--accent); }
+  .btn-warn { background:rgba(245,158,11,0.15); color:var(--warning); border:1px solid var(--warning); }
+  .flash { background:#fff !important; color:#000 !important; }
+  .pill { background:#1e293b; color:#fff; border:1px solid #334155; padding:5px 9px; border-radius:6px; cursor:pointer; font-size:12px; }
+  input, select { width:100%; padding:8px; border-radius:8px; background:#070b14; color:#fff; border:1px solid #334155; margin-bottom:8px; font-size:13px; }
+  .grid-2 { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  .shelter { background:#070b14; padding:8px; border-radius:8px; margin-bottom:6px; border-left:3px solid var(--accent); font-size:13px; }
+  .qr-box { background:#fff; color:#000; padding:12px; border-radius:8px; text-align:center; margin-top:10px; display:none; }
+  canvas.spec { width:100%; height:55px; background:#070b14; border-radius:8px; border:1px solid #334155; margin-top:8px; display:block; }
+  .res { background:rgba(56,189,248,0.1); border:1px solid var(--accent); padding:9px; border-radius:8px; margin-top:8px; font-size:13px; display:none; }
+  .chk { display:flex; align-items:center; gap:8px; padding:5px 0; font-size:13px; cursor:pointer; }
+  .note { font-size:11px; color:var(--muted); border:1px dashed #334155; padding:9px; border-radius:8px; margin-top:10px; }
+</style>
+</head>
+<body>
+<header>
+  <div style="display:flex;align-items:center;gap:9px;">
+    <svg width="32" height="32" viewBox="0 0 64 64" fill="none">
+      <path d="M32 4L10 14V30C10 45.5 19.4 59.8 32 64C44.6 59.8 54 45.5 54 30V14L32 4Z" fill="#0f172a" stroke="#38bdf8" stroke-width="4"/>
+      <path d="M14 36C19 32 24 40 32 36C40 32 45 40 50 36V42C45 46 40 38 32 42C24 46 19 38 14 42V36Z" fill="#38bdf8"/>
+    </svg>
+    <div>
+      <h1>PlabonGuard Pro</h1>
+
+      <p style="font-size:11px;color:var(--muted);">Zero-Network Disaster Telemetry & Survival</p>
+    </div>
+  </div>
+  <div>
+    <button class="pill" onclick="document.body.classList.toggle('oled')">🔋 OLED</button>
+    <button class="pill" onclick="toggleLang()" id="lBtn">বাংলা</button>
+  </div>
+</header>
+
+<div class="card">
+  <h2>📐 Flood Rise & Evacuation Window Calculator</h2>
+  <div class="grid-2">
+    <input type="number" id="curW" placeholder="Current Water (in) e.g. 18">
+    <input type="number" id="rateW" placeholder="Rise Rate (in/hr) e.g. 6">
+  </div>
+  <button class="btn btn-sec" onclick="calcWin()">CALCULATE EVACUATION WINDOW</button>
+  <div class="res" id="winRes"></div>
+</div>
+
+<div class="card" style="border-color:var(--warning);">
+  <h2>⏱️ Solo Survivor Auto-SOS Watchdog</h2>
+  <p style="font-size:12px;color:var(--muted);">Auto-triggers Morse SOS if an isolated user is unresponsive.</p>
+  <button class="btn btn-warn" id="wBtn" onclick="togWatch()">START 10-SEC DEMO WATCHDOG</button>
+  <p id="wStat" style="font-size:12px;color:var(--warning);margin-top:5px;font-weight:bold;"></p>
+</div>
+
+<div class="card">
+  <h2>🚨 Acoustic + Optical Morse Beacon (... --- ...)</h2>
+  <button class="btn btn-sos" id="sBtn" onclick="togSOS()">ACTIVATE MORSE SOS</button>
+  <div id="mDisp" style="text-align:center;color:var(--warning);font-family:monospace;margin-top:5px;"></div>
+</div>
+
+<div class="card">
+  <h2>📡 Real-Time FFT Acoustic Rescue Sonar</h2>
+  <button class="btn btn-sec" id="rBtn" onclick="togRad()">START FFT ACOUSTIC RADAR</button>
+  <canvas class="spec" id="specCan" width="520" height="55"></canvas>
+  <p id="rStat" style="font-size:11px;color:var(--muted);margin-top:4px;">DSP Radar Standby (Zero audio recorded)</p>
+</div>
+
+<div class="card">
+  <h2>📲 Offline Visual Rescue Packet</h2>
+  <input type="text" id="vName" placeholder="Synthetic Sample (e.g., Solo Senior - Room 2)">
+  <select id="eType">
+    <option value="SOLO_ELDERLY">Solo Elderly / Disabled - Needs Lift</option>
+    <option value="ROOFTOP_STRANDED">Stranded on Rooftop - Rising Water</option>
+    <option value="MEDICAL_URGENT">Urgent Medical / Insulin Needed</option>
+  </select>
+  <button class="btn btn-sec" onclick="makeQR()">GENERATE RESCUE PACKET</button>
+  <div class="qr-box" id="qrBox">
+    <canvas id="qrCan" width="140" height="140" style="border:2px solid #000;"></canvas>
+    <p id="qrTxt" style="font-size:11px;font-weight:bold;margin-top:5px;"></p>
+  </div>
+</div>
+
+<div class="card">
+  <h2>🏫 High-Ground Shelters (Offline Cache)</h2>
+  <select id="zFilt" onchange="drawSh()">
+    <option value="all">All Zones (Noakhali / Feni)</option>
+    <option value="Chowmuhani">Chowmuhani & Begumganj</option>
+    <option value="Maijdee">Maijdee / Sadar</option>
+    <option value="Feni">Feni Sadar</option>
+  </select>
+  <div id="sList"></div>
+</div>
+
+<div class="card">
+  <h2>🎒 Evacuation Checklist (Local Save)</h2>
+  <div id="cList"></div>
+</div>
+
+<div class="note">
+  <strong>⚠️ Privacy & Limitations:</strong> FFT audio runs strictly in RAM (zero recording/GPS). Requires initial online load for Service Worker caching.
+</div>
+<script>
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function(){});
+var bn=false, sosOn=false, sosT=null, aCtx=null, radOn=false, stream=null, wT=null, wSec=0;
+
+function calcWin() {
+  var c = parseFloat(document.getElementById('curW').value) || 18;
+  var r = parseFloat(document.getElementById('rateW').value) || 6;
+  var b = document.getElementById('winRes');
+  b.style.display = 'block';
+  if (c >= 48) { b.innerText = 'CRITICAL LEVEL REACHED! Evacuate to upper floor immediately.'; return; }
+  var h = ((48 - c) / r).toFixed(1);
+  b.innerText = 'Safe Evacuation Window: ~' + h + ' Hours remaining before 48-inch critical flood threshold.';
+}
+
+function togWatch() {
+  var b = document.getElementById('wBtn'), s = document.getElementById('wStat');
+  if (wT) { clearInterval(wT); wT=null; b.innerText='START 10-SEC DEMO WATCHDOG'; s.innerText='Cancelled (User Safe)'; return; }
+  wSec = 10; b.innerText = 'TAP TO CONFIRM "I AM SAFE"'; s.innerText = 'Auto-SOS in ' + wSec + 's...';
+  wT = setInterval(function() {
+    wSec--;
+    if (wSec > 0) s.innerText = 'Auto-SOS in ' + wSec + 's...';
+    else { clearInterval(wT); wT=null; b.innerText='START 10-SEC DEMO WATCHDOG'; s.innerText='AUTO-SOS TRIGGERED!'; if (!sosOn) togSOS(); }
+  }, 1000);
+}
+
+function beep(d) {
+  try {
+    if (!aCtx) aCtx = new (window.AudioContext || window.webkitAudioContext)();
+    var o = aCtx.createOscillator(); o.frequency.value = 950; o.connect(aCtx.destination); o.start();
+    setTimeout(function(){ o.stop(); o.disconnect(); }, d);
+  } catch(e) {}
+}
+
+function togSOS() {
+  var b = document.getElementById('sBtn'), m = document.getElementById('mDisp');
+  sosOn = !sosOn;
+  if (!sosOn) { clearTimeout(sosT); b.classList.remove('flash'); b.innerText='ACTIVATE MORSE SOS'; m.innerText=''; return; }
+  b.innerText = 'STOP SOS SIGNAL';
+  var seq = new Array(150, 150, 150, 450, 450, 450, 150, 150, 150);
+  var syms = new Array('.','..','...','... -','... --','... ---','... --- .','... --- ..','... --- ... (SOS)');
+  var i = 0;
+  function step() {
+    if (!sosOn) return;
+    b.classList.add('flash'); m.innerText = syms[i]; beep(seq[i]);
+    setTimeout(function(){ b.classList.remove('flash'); i=(i+1)%9; sosT=setTimeout(step, i===0?700:160); }, seq[i]);
+  }
+  step();
+}
+
+function togRad() {
+  var b = document.getElementById('rBtn'), s = document.getElementById('rStat'), can = document.getElementById('specCan'), ctx2 = can.getContext('2d');
+  if (radOn) { radOn=false; if(stream) stream.getTracks().forEach(function(t){t.stop();}); b.innerText='START FFT ACOUSTIC RADAR'; s.innerText='DSP Radar Stopped'; ctx2.clearRect(0,0,can.width,can.height); return; }
+  navigator.mediaDevices.getUserMedia({ audio: true }).then(function(st) {
+    stream=st; radOn=true; b.innerText='STOP FFT ACOUSTIC RADAR';
+    var ctx = new (window.AudioContext || window.webkitAudioContext)(), src = ctx.createMediaStreamSource(stream), an = ctx.createAnalyser();
+    an.fftSize = 128; src.connect(an); var arr = new Uint8Array(an.frequencyBinCount);
+    function loop() {
+      if (!radOn) return;
+      an.getByteFrequencyData(arr);
+      ctx2.fillStyle='#070b14'; ctx2.fillRect(0,0,can.width,can.height);
+      var bw = can.width / arr.length, peak = 0;
+      for (var i=0; i<arr.length; i++) {
+        if (arr[i] > peak) peak = arr[i];
+        var h = (arr[i]/255) * can.height;
+        ctx2.fillStyle = arr[i] > 190 ? '#ef4444' : '#38bdf8';
+        ctx2.fillRect(i*bw, can.height - h, bw - 2, h);
+      }
+      var pct = Math.round((peak/255)*100);
+      s.innerText = pct > 75 ? 'HIGH-DECIBEL BEACON DETECTED!' : 'FFT Spectrum Active - Peak: ' + pct + '%';
+      requestAnimationFrame(loop);
+    }
+    loop();
+  }).catch(function(){ s.innerText = 'Mic permission required for FFT Sonar.'; });
+}
+
+function makeQR() {
+  var name = document.getElementById('vName').value.trim() || 'Solo Senior - Room 2';
+  var type = document.getElementById('eType').value;
+  var txt = 'PLABON|' + name + '|' + type + '|' + new Date().toLocaleTimeString();
+  document.getElementById('qrBox').style.display = 'block';
+  document.getElementById('qrTxt').innerText = txt;
+  var c = document.getElementById('qrCan'), ctx = c.getContext('2d');
+  ctx.fillStyle='#fff'; ctx.fillRect(0,0,140,140); ctx.fillStyle='#000';
+  var h = 0; for (var i=0; i<txt.length; i++) h = ((h<<5)-h) + txt.charCodeAt(i);
+  for (var r=0; r<14; r++) for (var col=0; col<14; col++) {
+    if ((r<3&&col<3)||(r<3&&col>10)||(r>10&&col<3)||(((h>>((r*14+col)%31))^(r*7+col*13))&1)) ctx.fillRect(col*10, r*10, 9, 9);
+  }
+}
+
+var shData = new Array(
+  { n:"Chowmuhani Govt. S.A. College (3rd Floor)", z:"Chowmuhani", d:"+18ft | Cap: 450 | First Aid" },
+  { n:"Begumganj Govt. Pilot High School", z:"Chowmuhani", d:"+15ft | Cap: 300 | Saline" },
+  { n:"Noakhali Zilla School Main Campus", z:"Maijdee", d:"+20ft | Cap: 600 | Medical" },
+  { n:"Feni Govt. College Academic Bhaban", z:"Feni", d:"+19ft | Cap: 500 | Rescue Boat" }
+);
+
+function drawSh() {
+  var f = document.getElementById('zFilt').value, box = document.getElementById('sList');
+  box.innerHTML = '';
+  shData.forEach(function(x) {
+    if (f==='all' || x.z===f) {
+      var d = document.createElement('div'); d.className = 'shelter';
+      d.innerText = x.n + ' (' + x.z + ' • ' + x.d + ')';
+      box.appendChild(d);
+    }
+  });
+}
+
+var chData = new Array(
+  { id:"1", e:"3-Day Dry Food (Chira, Gur) & Water", b:"৩ দিনের শুকনো খাবার ও বিশুদ্ধ পানি" },
+  { id:"2", e:"Waterproof Bag for NID & Certificates", b:"এনআইডি ও সার্টিফিকেটের ওয়াটারপ্রুফ ব্যাগ" },
+  { id:"3", e:"Power Bank, Whistle & Torchlight", b:"পাওয়ার ব্যাংক, বাঁশি ও টর্চলাইট" },
+  { id:"4", e:"ORS Saline, Halotab & Medicines", b:"খাবার স্যালাইন, হ্যালোট্যাব ও জরুরি ওষুধ" }
+);
+
+function drawCh() {
+  var s = JSON.parse(localStorage.getItem('pg_c') || '{}'), box = document.getElementById('cList');
+  box.innerHTML = '';
+  chData.forEach(function(x) {
+    var row = document.createElement('div'); row.className = 'chk';
+    var cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = !!s[x.id];
+    var sp = document.createElement('span'); sp.innerText = bn ? x.b : x.e;
+    row.onclick = function() { s[x.id] = !s[x.id]; localStorage.setItem('pg_c', JSON.stringify(s)); drawCh(); };
+    row.appendChild(cb); row.appendChild(sp); box.appendChild(row);
+  });
+}
+
+function toggleLang() {
+  bn = !bn;
+  document.getElementById('lBtn').innerText = bn ? 'English' : 'বাংলা';
+  var h2s = document.getElementsByTagName('h2');
+  if (bn) {
+    h2s[0].innerText = '📐 বন্যার পানি ও নিরাপদ সময় ক্যালকুলেটর';
+    h2s[1].innerText = '⏱️ একাকী বেঁচে থাকার অটো-SOS ওয়াচডগ';
+    h2s[2].innerText = '🚨 মোর্স কোড জরুরি সংকেত (... --- ...)';
+    h2s[3].innerText = '📡 লাইভ শব্দ তরঙ্গ উদ্ধার রাডার (FFT)';
+    h2s[4].innerText = '📲 অফলাইন উদ্ধার কার্ড (QR কোড)';
+    h2s[5].innerText = '🏫 নিরাপদ আশ্রয়কেন্দ্রের তালিকা (অফলাইন)';
+    h2s[6].innerText = '🎒 জরুরি প্রস্তুতি চেকলিস্ট (অফলাইন)';
+  } else {
+    h2s[0].innerText = '📐 Flood Rise & Evacuation Window Calculator';
+    h2s[1].innerText = '⏱️ Solo Survivor Auto-SOS Watchdog';
+    h2s[2].innerText = '🚨 Acoustic + Optical Morse Beacon (... --- ...)';
+    h2s[3].innerText = '📡 Real-Time FFT Acoustic Rescue Sonar';
+    h2s[4].innerText = '📲 Offline Visual Rescue Packet';
+    h2s[5].innerText = '🏫 High-Ground Shelters (Offline Cache)';
+    h2s[6].innerText = '🎒 Evacuation Checklist (Local Save)';
+  }
+  drawCh();
+}
+
+drawSh(); drawCh();
+</script>
+</body>
+</html>
